@@ -1,0 +1,6 @@
+.dashboard-hero { background:linear-gradient(120deg,#0b1f3a,#1261a0);color:#fff;border-radius:1rem;padding:1.5rem 2rem; }
+.dashboard-hero h2 { font-weight:700; }
+.quick-action { text-decoration:none;color:#1d2939;display:block;padding:1rem;border:1px solid #e4e7ec;border-radius:.75rem;background:#fff; }
+.quick-action:hover { border-color:#1261a0;color:#1261a0;transform:translateY(-2px);transition:.2s; }
+.usage-bar { height:10px;border-radius:10px;background:#e4e7ec;overflow:hidden; }
+.usage-bar div { height:100%;background:#1261a0; }

@@ -1,0 +1,2 @@
+.mobile-nav { display:none; }
+@media(max-width:575px){ .container-fluid{padding-left:.75rem;padding-right:.75rem}.stat-card .card-body{padding:.85rem}.dashboard-hero{padding:1.25rem}.topbar .navbar-brand{font-size:1rem}.btn{white-space:nowrap}.table-responsive{border-radius:.5rem}}
