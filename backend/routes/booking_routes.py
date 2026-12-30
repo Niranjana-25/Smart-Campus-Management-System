@@ -1,3 +1,5 @@
+from datetime import timedelta
+
 import mysql.connector
 from flask import Blueprint, request
 
@@ -10,6 +12,17 @@ from utils.responses import success, error
 booking_bp = Blueprint("bookings", __name__, url_prefix="/api/bookings")
 
 
+def _format_time(value):
+    if isinstance(value, timedelta):
+        total_seconds = int(value.total_seconds())
+        hours, remainder = divmod(total_seconds, 3600)
+        minutes = remainder // 60
+        return f"{hours:02d}:{minutes:02d}"
+    if hasattr(value, "isoformat"):
+        return value.isoformat(timespec="minutes")
+    return value
+
+
 def serialize(row):
     if not row:
         return row
@@ -18,8 +31,8 @@ def serialize(row):
         if key in result and hasattr(result[key], "isoformat"):
             result[key] = result[key].isoformat()
     for key in ("start_time", "end_time"):
-        if key in result and hasattr(result[key], "isoformat"):
-            result[key] = result[key].isoformat(timespec="minutes")
+        if key in result and result[key] is not None:
+            result[key] = _format_time(result[key])
     return result
 
 

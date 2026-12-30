@@ -30,8 +30,8 @@ class ResourceService:
             raise ValueError("Location is required")
         if require_all and capacity is None:
             raise ValueError("Capacity must be a positive integer")
-        if availability not in ("Available", "Unavailable"):
-            raise ValueError("Availability status must be Available or Unavailable")
+        if availability not in ("Available", "Maintenance", "Unavailable"):
+            raise ValueError("Availability status must be Available, Maintenance or Unavailable")
 
         result = {
             "facility_name": name,

@@ -7,6 +7,12 @@ class BookingService:
     def __init__(self):
         self.model = BookingModel()
 
+    @staticmethod
+    def _begin_transaction(db):
+        if db.in_transaction:
+            db.commit()
+        db.start_transaction()
+
     def create(self, user_id, data):
         resource_id = data.get("resource_id")
         purpose = (data.get("purpose") or data.get("booking_purpose") or "").strip()
@@ -24,7 +30,7 @@ class BookingService:
 
         db = get_db()
         try:
-            db.start_transaction()
+            self._begin_transaction(db)
             resource = self.model.lock_resource_and_check_available(resource_id)
             if not resource:
                 raise LookupError("Facility not found")
@@ -46,7 +52,7 @@ class BookingService:
     def approve(self, booking_id):
         db = get_db()
         try:
-            db.start_transaction()
+            self._begin_transaction(db)
             booking = self.model.find_by_id(booking_id, for_update=True)
             if not booking:
                 raise LookupError("Booking request not found")
@@ -76,7 +82,7 @@ class BookingService:
     def reject(self, booking_id):
         db = get_db()
         try:
-            db.start_transaction()
+            self._begin_transaction(db)
             booking = self.model.find_by_id(booking_id, for_update=True)
             if not booking:
                 raise LookupError("Booking request not found")
@@ -92,7 +98,7 @@ class BookingService:
     def cancel(self, booking_id, user_id, is_admin=False):
         db = get_db()
         try:
-            db.start_transaction()
+            self._begin_transaction(db)
             booking = self.model.find_by_id(booking_id, for_update=True)
             if not booking:
                 raise LookupError("Booking request not found")

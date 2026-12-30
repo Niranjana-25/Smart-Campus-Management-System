@@ -5,10 +5,9 @@ class BookingModel:
     def find_by_id(self, booking_id, for_update=False):
         db = get_db()
         cursor = db.cursor(dictionary=True)
-        sql = "SELECT * FROM bookings WHERE id = %s"
+        sql = "SELECT * FROM bookings WHERE id = %s LIMIT 1"
         if for_update:
             sql += " FOR UPDATE"
-        sql += " LIMIT 1"
         cursor.execute(sql, (booking_id,))
         row = cursor.fetchone()
         cursor.close()

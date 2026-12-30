@@ -42,7 +42,7 @@ def create_resource(_user):
         resource_id = ResourceModel().create(validated)
         return success(
             "Facility added successfully",
-            {"resource_id": resource_id, "resource": validated},
+            {"resource_id": resource_id, "resource": {"id": resource_id, **validated}},
             201,
         )
     except ValueError as exc:
@@ -70,7 +70,7 @@ def update_resource(_user, resource_id):
         }
         validated = ResourceService().validate(merged)
         ResourceModel().update(resource_id, validated)
-        return success("Facility updated successfully", {"resource": validated})
+        return success("Facility updated successfully", {"resource": {"id": resource_id, **validated}})
     except ValueError as exc:
         return error(str(exc), 400)
     except mysql.connector.Error:

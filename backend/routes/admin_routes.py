@@ -50,6 +50,9 @@ def usage_reports(_user):
     cursor.execute(sql, params)
     rows = cursor.fetchall()
     cursor.close()
+    for row in rows:
+        for key in ("booking_count", "approved_count", "pending_count"):
+            row[key] = int(row.get(key) or 0)
     return success(
         "Facility usage report retrieved successfully",
         {"usage_reports": rows},

@@ -3,6 +3,7 @@ import os
 from flask import Flask, jsonify
 from flask_cors import CORS
 from flask_jwt_extended import JWTManager
+from werkzeug.exceptions import HTTPException
 
 from config import Config
 from routes.auth_routes import auth_bp
@@ -17,10 +18,11 @@ def create_app(config_class=Config):
     app = Flask(__name__)
     app.config.from_object(config_class)
 
+    cors_origins = app.config["CORS_ORIGINS"]
     CORS(
         app,
-        resources={r"/api/*": {"origins": app.config["CORS_ORIGINS"]}},
-        supports_credentials=True,
+        resources={r"/api/*": {"origins": cors_origins}},
+        supports_credentials="*" not in cors_origins,
     )
     jwt = JWTManager(app)
 
@@ -43,6 +45,10 @@ def create_app(config_class=Config):
     app.register_blueprint(maintenance_bp)
     app.register_blueprint(admin_bp)
 
+    @app.get("/api/health")
+    def health():
+        return jsonify(success=True, message="Smart Campus backend is running"), 200
+
     @app.errorhandler(404)
     def not_found(_error):
         return jsonify(success=False, message="Resource not found"), 404
@@ -53,6 +59,8 @@ def create_app(config_class=Config):
 
     @app.errorhandler(Exception)
     def handle_unexpected_error(error):
+        if isinstance(error, HTTPException):
+            return jsonify(success=False, message=error.description), error.code
         app.logger.exception("Unhandled backend error")
         return jsonify(success=False, message="Internal server error"), 500
 
