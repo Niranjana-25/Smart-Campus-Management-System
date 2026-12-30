@@ -16,7 +16,7 @@ on:
 
 jobs:
   build-and-push:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Windows, X64]
 
     env:
       DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
@@ -27,47 +27,48 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      # 2. Setup Python
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
+      # 2. Check Python
+      - name: Check Python
+        run: python --version
 
       # 3. Backend unit tests
       - name: Run backend validator unit tests
         working-directory: backend
         run: python -m unittest tests/test_validators.py
 
-      # 4. Setup Node.js
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: "20"
+      # 4. Check Node.js
+      - name: Check Node.js
+        run: node --version
 
       # 5. Frontend JavaScript validation
       - name: Check frontend JavaScript syntax
+        shell: pwsh
         run: |
-          for f in frontend/js/*.js; do
-            node --check "$f"
-          done
+          $files = Get-ChildItem frontend/js/*.js
+
+          foreach ($file in $files) {
+            node --check $file.FullName
+
+            if ($LASTEXITCODE -ne 0) {
+              exit 1
+            }
+          }
 
       # 6. Validate Docker Compose
       - name: Validate docker-compose.yml
         run: docker compose config -q
 
-      # 7. Setup Docker Buildx
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+      # 7. Check Docker
+      - name: Check Docker
+        run: docker --version
 
       # 8. Build Backend Image
       - name: Build Backend Docker Image
-        run: |
-          docker build -t smart-campus-backend:latest ./backend
+        run: docker build -t smart-campus-backend:latest ./backend
 
       # 9. Build Frontend Image
       - name: Build Frontend Docker Image
-        run: |
-          docker build -t smart-campus-frontend:latest ./frontend
+        run: docker build -t smart-campus-frontend:latest ./frontend
 
       # 10. Login to Docker Hub
       - name: Log in to Docker Hub
@@ -77,12 +78,15 @@ jobs:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
-      # 11. Push Images to Docker Hub
+      # 11. Push images to Docker Hub
       - name: Push Images to Docker Hub
         if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && env.DOCKERHUB_USERNAME != '' && env.DOCKERHUB_TOKEN != ''
+        shell: pwsh
         run: |
-          docker tag smart-campus-backend:latest "$DOCKERHUB_USERNAME/smart-campus:backend"
-          docker tag smart-campus-frontend:latest "$DOCKERHUB_USERNAME/smart-campus:frontend"
+          docker tag smart-campus-backend:latest "$env:DOCKERHUB_USERNAME/smart-campus-backend:latest"
 
-          docker push "$DOCKERHUB_USERNAME/smart-campus:backend"
-          docker push "$DOCKERHUB_USERNAME/smart-campus:frontend"
+          docker tag smart-campus-frontend:latest "$env:DOCKERHUB_USERNAME/smart-campus-frontend:latest"
+
+          docker push "$env:DOCKERHUB_USERNAME/smart-campus-backend:latest"
+
+          docker push "$env:DOCKERHUB_USERNAME/smart-campus-frontend:latest"
