@@ -1,6 +1,0 @@
-.form-label { font-weight:600;color:#344054; }
-.form-control,.form-select { border-radius:.55rem;padding:.65rem .75rem; }
-.form-control:focus,.form-select:focus { border-color:#1261a0;box-shadow:0 0 0 .2rem rgba(18,97,160,.15); }
-.form-section { background:#fff;border-radius:.85rem;padding:1.5rem;box-shadow:0 3px 14px rgba(11,31,58,.06); }
-.required::after { content:" *";color:#d92d20; }
-.validation-error { color:#d92d20;font-size:.85rem; }
