@@ -12,6 +12,17 @@ Open `http://localhost:8080/login.html`.
 
 The static server is only for serving HTML/CSS/JS. It is not the Flask backend.
 
+## Run with Docker
+
+From the `frontend` directory:
+
+```powershell
+docker build -t smart-campus-frontend .
+docker run --rm -p 8080:80 smart-campus-frontend
+```
+
+Open `http://localhost:8080/login.html`.
+
 ## API integration
 
 `frontend/js/auth.js` contains the configurable API base URL:
