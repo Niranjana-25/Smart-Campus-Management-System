@@ -35,13 +35,14 @@
     });
   }
   if (table) {
+    table.innerHTML = S.skeletonRows(4, 7);
     async function load() {
       try {
         const res = await S.api("/api/bookings/my");
         const list = S.unwrap(res, "bookings") || [];
-        table.innerHTML = list.map(x => '<tr><td>' + x.id + '</td><td>' + S.escapeHtml(x.facility_name) + '</td><td>' + S.escapeHtml(x.booking_date) + '</td><td>' + S.escapeHtml(x.start_time) + "-" + S.escapeHtml(x.end_time) + '</td><td>' + S.escapeHtml(x.purpose) + '</td><td>' + S.statusBadge(x.status) + '</td><td>' + (x.status === "Pending" || x.status === "Approved" ? '<button class="btn btn-outline-danger btn-sm" data-cancel="' + x.id + '">Cancel</button>' : "-") + '</td></tr>').join("") || '<tr><td colspan="7" class="empty-state">No bookings yet.</td></tr>';
+        table.innerHTML = list.map(x => '<tr><td>' + x.id + '</td><td class="fw-medium">' + S.escapeHtml(x.facility_name) + '</td><td>' + S.escapeHtml(x.booking_date) + '</td><td>' + S.escapeHtml(x.start_time) + "-" + S.escapeHtml(x.end_time) + '</td><td>' + S.escapeHtml(x.purpose) + '</td><td>' + S.statusBadge(x.status) + '</td><td>' + (x.status === "Pending" || x.status === "Approved" ? '<button class="btn btn-outline-danger btn-sm" data-cancel="' + x.id + '">Cancel</button>' : "-") + '</td></tr>').join("") || '<tr><td colspan="7" class="empty-state">No bookings yet.</td></tr>';
         table.querySelectorAll("[data-cancel]").forEach(b => b.addEventListener("click", async function () {
-          if (!S.confirmAction("Cancel this booking request?")) return;
+          if (!(await S.confirmAction("Cancel this booking request?", "Cancel Booking", "Yes, Cancel", "danger"))) return;
           try {
             await S.api("/api/bookings/" + b.dataset.cancel + "/cancel", { method: "PUT", body: "{}" });
             S.toast("Booking cancelled.", "success");

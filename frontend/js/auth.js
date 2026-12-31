@@ -3,6 +3,24 @@
 (function () {
   "use strict";
 
+  const THEME_KEY = "smartCampusTheme";
+
+  function applyTheme(theme) {
+    const resolved = theme === "dark" ? "dark" : "light";
+    document.documentElement.setAttribute("data-theme", resolved);
+    localStorage.setItem(THEME_KEY, resolved);
+    document.querySelectorAll("[data-theme-toggle]").forEach(btn => {
+      const icon = btn.querySelector("i");
+      if (icon) icon.className = resolved === "dark" ? "bi bi-sun-fill" : "bi bi-moon-stars-fill";
+      btn.setAttribute("title", resolved === "dark" ? "Switch to light mode" : "Switch to dark mode");
+      btn.setAttribute("aria-label", resolved === "dark" ? "Switch to light mode" : "Switch to dark mode");
+    });
+    window.dispatchEvent(new CustomEvent("smartcampus:theme", { detail: resolved }));
+  }
+
+  // Apply saved theme immediately to avoid flash
+  applyTheme(localStorage.getItem(THEME_KEY) || "light");
+
   const config = {
     apiBaseUrl: localStorage.getItem("smartCampusApiBaseUrl") || "http://localhost:5000",
     useMockData: localStorage.getItem("smartCampusUseMockData") === "true"
@@ -106,6 +124,30 @@
         }
       });
     }
+    if (path === "/api/admin/usage-reports" && method === "GET") {
+      return ok("Facility usage report retrieved", {
+        usage_reports: mock.facilities.map(f => ({
+          id: f.id,
+          facility_name: f.facility_name,
+          facility_type: f.facility_type,
+          location: f.location,
+          booking_count: mock.bookings.filter(b => b.resource_id === f.id).length,
+          approved_count: mock.bookings.filter(b => b.resource_id === f.id && b.status === "Approved").length,
+          pending_count: mock.bookings.filter(b => b.resource_id === f.id && b.status === "Pending").length
+        }))
+      });
+    }
+    if (path === "/api/public/overview" && method === "GET") {
+      return ok("Overview", {
+        statistics: {
+          total_facilities: mock.facilities.length,
+          available_facilities: mock.facilities.filter(x => x.availability_status === "Available").length,
+          approved_bookings: mock.bookings.filter(x => x.status === "Approved").length,
+          resolved_issues: mock.maintenance.filter(x => x.status === "Resolved").length
+        },
+        facilities: mock.facilities.slice(0, 6)
+      });
+    }
     if (path === "/api/auth/login" && method === "POST") {
       const isAdmin = (body.email || "").toLowerCase().indexOf("admin") >= 0;
       return ok("Login successful", {
@@ -133,6 +175,22 @@
   function isStudentPortalRole(role) {
     const r = String(role || "").toLowerCase();
     return r === "student" || r === "staff";
+  }
+
+  function ensureBootstrap() {
+    if (typeof window.bootstrap !== "undefined") return Promise.resolve(window.bootstrap);
+    return new Promise((resolve) => {
+      const existing = document.querySelector('script[src*="bootstrap.bundle"]');
+      if (existing) {
+        existing.addEventListener("load", () => resolve(window.bootstrap));
+        return;
+      }
+      const s = document.createElement("script");
+      s.src = "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js";
+      s.onload = () => resolve(window.bootstrap);
+      s.onerror = () => resolve(null);
+      document.head.appendChild(s);
+    });
   }
 
   async function api(path, options) {
@@ -169,16 +227,93 @@
   }
 
   function toast(message, type) {
-    const host = document.getElementById("toastHost") || document.body;
+    let host = document.getElementById("toastHost");
+    if (!host) {
+      host = document.createElement("div");
+      host.id = "toastHost";
+      document.body.appendChild(host);
+    }
+    const kind = type || "info";
+    const icons = {
+      success: "bi-check-circle-fill",
+      danger: "bi-exclamation-octagon-fill",
+      warning: "bi-exclamation-triangle-fill",
+      info: "bi-info-circle-fill"
+    };
     const el = document.createElement("div");
-    el.className = "alert alert-" + (type || "info") + " shadow position-fixed top-0 end-0 m-3";
-    el.style.zIndex = "9999";
-    el.textContent = message;
+    el.className = "sc-toast sc-toast-" + kind;
+    el.setAttribute("role", "alert");
+    el.innerHTML =
+      '<i class="bi ' + (icons[kind] || icons.info) + ' sc-toast-icon"></i>' +
+      '<div class="flex-grow-1 small fw-medium">' + escapeHtml(message) + "</div>" +
+      '<button type="button" class="btn-close btn-sm" aria-label="Close"></button>';
+    const remove = () => {
+      el.classList.add("hide");
+      setTimeout(() => el.remove(), 220);
+    };
+    el.querySelector(".btn-close").addEventListener("click", remove);
     host.appendChild(el);
-    setTimeout(() => el.remove(), 3500);
+    setTimeout(remove, 3800);
   }
 
-  function confirmAction(message) { return window.confirm(message); }
+  async function confirmAction(message, title, confirmLabel, variant) {
+    const bs = await ensureBootstrap();
+    if (!bs || !bs.Modal) return window.confirm(message);
+    return new Promise((resolve) => {
+      const existing = document.getElementById("scConfirmModal");
+      if (existing) existing.remove();
+      const wrap = document.createElement("div");
+      wrap.innerHTML =
+        '<div class="modal fade" id="scConfirmModal" tabindex="-1" aria-hidden="true">' +
+          '<div class="modal-dialog modal-dialog-centered modal-sm">' +
+            '<div class="modal-content border-0 shadow-lg" style="border-radius:1rem;">' +
+              '<div class="modal-header border-0 pb-0">' +
+                '<h6 class="modal-title fw-bold">' + escapeHtml(title || "Please Confirm") + '</h6>' +
+                '<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>' +
+              '</div>' +
+              '<div class="modal-body text-muted small pt-2">' + escapeHtml(message) + '</div>' +
+              '<div class="modal-footer border-0 pt-0">' +
+                '<button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>' +
+                '<button type="button" class="btn btn-' + escapeHtml(variant || "primary") + ' btn-sm" data-confirm-ok>' + escapeHtml(confirmLabel || "Confirm") + '</button>' +
+              '</div>' +
+            '</div>' +
+          '</div>' +
+        '</div>';
+      const modalEl = wrap.firstChild;
+      document.body.appendChild(modalEl);
+      const modal = new bs.Modal(modalEl);
+      let decided = false;
+      modalEl.querySelector("[data-confirm-ok]").addEventListener("click", () => {
+        decided = true;
+        modal.hide();
+      });
+      modalEl.addEventListener("hidden.bs.modal", () => {
+        modalEl.remove();
+        resolve(decided);
+      });
+      modal.show();
+    });
+  }
+
+  function skeletonCards(count, colClass) {
+    let html = "";
+    for (let i = 0; i < count; i++) {
+      html += '<div class="' + (colClass || "col-sm-6 col-xl-3") + '"><div class="card stat-card"><div class="card-body d-flex align-items-center gap-3"><div class="skeleton" style="width:50px;height:50px;border-radius:.85rem;flex-shrink:0;"></div><div class="flex-grow-1"><div class="skeleton skeleton-title mb-2"></div><div class="skeleton skeleton-line mb-0" style="width:75%;"></div></div></div></div></div>';
+    }
+    return html;
+  }
+
+  function skeletonRows(rows, cols) {
+    let html = "";
+    for (let r = 0; r < rows; r++) {
+      html += "<tr>";
+      for (let c = 0; c < cols; c++) {
+        html += '<td><div class="skeleton skeleton-line mb-0" style="width:' + (55 + ((r + c) % 3) * 15) + '%;"></div></td>';
+      }
+      html += "</tr>";
+    }
+    return html;
+  }
 
   function currentUser() {
     try { return JSON.parse(sessionStorage.getItem("smartCampusUser") || "null"); } catch (_) { return null; }
@@ -211,11 +346,107 @@
     location.href = "../login.html";
   }
 
+  function setupThemeToggle() {
+    document.querySelectorAll("[data-theme-toggle]").forEach(btn => {
+      if (btn.dataset.bound) return;
+      btn.dataset.bound = "1";
+      btn.addEventListener("click", () => {
+        const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+        applyTheme(next);
+      });
+    });
+    const topbarRight = document.querySelector(".topbar .ms-auto");
+    if (topbarRight && !topbarRight.querySelector("[data-theme-toggle]")) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "theme-toggle me-2";
+      btn.setAttribute("data-theme-toggle", "");
+      btn.innerHTML = '<i class="bi bi-moon-stars-fill"></i>';
+      topbarRight.insertBefore(btn, topbarRight.firstChild);
+      btn.addEventListener("click", () => {
+        const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+        applyTheme(next);
+      });
+    }
+    applyTheme(document.documentElement.getAttribute("data-theme") || "light");
+  }
+
+  function setupMobileNav() {
+    const sidebar = document.querySelector(".sidebar");
+    const topbar = document.querySelector(".topbar");
+    if (!sidebar || !topbar || document.getElementById("scMobileDrawer")) return;
+
+    const brand = topbar.querySelector(".navbar-brand");
+    const menuBtn = document.createElement("button");
+    menuBtn.type = "button";
+    menuBtn.className = "mobile-menu-btn me-2";
+    menuBtn.setAttribute("aria-label", "Open navigation menu");
+    menuBtn.innerHTML = '<i class="bi bi-list fs-5"></i>';
+    topbar.insertBefore(menuBtn, brand || topbar.firstChild);
+
+    const links = Array.from(sidebar.querySelectorAll(".nav-link")).map(a => a.outerHTML).join("");
+    const user = currentUser();
+    const drawerWrap = document.createElement("div");
+    drawerWrap.innerHTML =
+      '<div class="offcanvas offcanvas-start sc-offcanvas" tabindex="-1" id="scMobileDrawer" aria-label="Navigation menu">' +
+        '<div class="offcanvas-header border-bottom border-light border-opacity-10">' +
+          '<h5 class="offcanvas-title fw-bold mb-0"><i class="bi bi-building-fill-check me-2 text-info"></i>Smart Campus</h5>' +
+          '<button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas" aria-label="Close"></button>' +
+        '</div>' +
+        '<div class="offcanvas-body d-flex flex-column">' +
+          '<nav class="nav flex-column flex-grow-1">' + links + '</nav>' +
+          (user ? '<div class="pt-3 border-top border-light border-opacity-10 small text-white-50 mb-2"><i class="bi bi-person-circle me-1"></i>' + escapeHtml(user.name || user.email) + ' (' + escapeHtml(user.role) + ')</div>' : '') +
+          '<button class="btn btn-outline-light btn-sm w-100" data-logout><i class="bi bi-box-arrow-right me-1"></i>Logout</button>' +
+        '</div>' +
+      '</div>';
+    document.body.appendChild(drawerWrap.firstChild);
+    const drawerEl = document.getElementById("scMobileDrawer");
+    drawerEl.querySelectorAll("[data-logout]").forEach(x => x.addEventListener("click", logout));
+
+    menuBtn.addEventListener("click", async () => {
+      const bs = await ensureBootstrap();
+      if (bs && bs.Offcanvas) bs.Offcanvas.getOrCreateInstance(drawerEl).show();
+    });
+  }
+
+  function setupPasswordToggles() {
+    document.querySelectorAll("[data-toggle-password]").forEach(btn => {
+      if (btn.dataset.bound) return;
+      btn.dataset.bound = "1";
+      btn.addEventListener("click", () => {
+        const input = document.getElementById(btn.dataset.togglePassword);
+        if (!input) return;
+        const show = input.type === "password";
+        input.type = show ? "text" : "password";
+        btn.innerHTML = show ? '<i class="bi bi-eye-slash"></i>' : '<i class="bi bi-eye"></i>';
+        btn.setAttribute("aria-label", show ? "Hide password" : "Show password");
+      });
+    });
+  }
+
+  function showInlineAlert(form, message, type) {
+    let el = form.querySelector(".inline-alert");
+    if (!el) {
+      el = document.createElement("div");
+      form.insertBefore(el, form.firstChild);
+    }
+    el.className = "alert alert-" + (type || "danger") + " inline-alert show";
+    el.innerHTML = '<i class="bi ' + (type === "success" ? "bi-check-circle-fill" : "bi-exclamation-circle-fill") + '"></i><span>' + escapeHtml(message) + "</span>";
+  }
+
+  function clearInlineAlert(form) {
+    const el = form.querySelector(".inline-alert");
+    if (el) el.classList.remove("show");
+  }
+
   function setupNav() {
     const user = currentUser();
     const name = document.getElementById("currentUserName");
     if (name && user) name.textContent = user.name || user.email || "User";
     document.querySelectorAll("[data-logout]").forEach(x => x.addEventListener("click", logout));
+    setupThemeToggle();
+    setupMobileNav();
+    setupPasswordToggles();
   }
 
   function statusBadge(status) {
@@ -240,10 +471,13 @@
     isAdminRole,
     toast,
     confirmAction,
+    skeletonCards,
+    skeletonRows,
     currentUser,
     protect,
     logout,
     setupNav,
+    applyTheme,
     statusBadge,
     escapeHtml,
     todayLocal
@@ -254,7 +488,15 @@
     const loginForm = document.getElementById("loginForm");
     if (loginForm) loginForm.addEventListener("submit", async function (e) {
       e.preventDefault();
+      clearInlineAlert(loginForm);
       const data = Object.fromEntries(new FormData(loginForm));
+      if (!data.email || !data.email.includes("@")) {
+        return showInlineAlert(loginForm, "Please enter a valid email address.", "danger");
+      }
+      const btn = loginForm.querySelector('[type="submit"]');
+      const prev = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Signing in...';
       try {
         const result = await api("/api/auth/login", { method: "POST", body: JSON.stringify(data) });
         const payload = unwrap(result);
@@ -264,19 +506,44 @@
         sessionStorage.setItem("smartCampusToken", token);
         sessionStorage.setItem("smartCampusUser", JSON.stringify(user));
         location.href = isAdminRole(user.role) ? "admin/dashboard.html" : "student/dashboard.html";
-      } catch (err) { toast(err.message, "danger"); }
+      } catch (err) {
+        showInlineAlert(loginForm, err.message, "danger");
+        toast(err.message, "danger");
+        btn.disabled = false;
+        btn.innerHTML = prev;
+      }
     });
+
     const registerForm = document.getElementById("registerForm");
     if (registerForm) registerForm.addEventListener("submit", async function (e) {
       e.preventDefault();
+      clearInlineAlert(registerForm);
       const data = Object.fromEntries(new FormData(registerForm));
-      if (data.password !== data.confirm_password) return toast("Passwords do not match.", "danger");
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test((data.email || "").trim())) {
+        return showInlineAlert(registerForm, "Enter a valid email address (e.g. name@example.com).", "danger");
+      }
+      if ((data.password || "").length < 8) {
+        return showInlineAlert(registerForm, "Password must be at least 8 characters long.", "danger");
+      }
+      if (data.password !== data.confirm_password) {
+        return showInlineAlert(registerForm, "Passwords do not match.", "danger");
+      }
       delete data.confirm_password;
+      const btn = registerForm.querySelector('[type="submit"]');
+      const prev = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Creating account...';
       try {
         await api("/api/auth/register", { method: "POST", body: JSON.stringify(data) });
+        showInlineAlert(registerForm, "Account created! Redirecting to sign in...", "success");
         toast("Registration successful. Please login.", "success");
         setTimeout(() => location.href = "login.html", 900);
-      } catch (err) { toast(err.message, "danger"); }
+      } catch (err) {
+        showInlineAlert(registerForm, err.message, "danger");
+        toast(err.message, "danger");
+        btn.disabled = false;
+        btn.innerHTML = prev;
+      }
     });
   });
 })();

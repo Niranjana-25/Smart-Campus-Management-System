@@ -4,12 +4,13 @@
   if (!S.protect("student")) return;
   const form = document.getElementById("maintenanceForm");
   const listHost = document.getElementById("maintenanceList");
+  if (listHost) listHost.innerHTML = S.skeletonRows(3, 4);
   async function load() {
     if (!listHost) return;
     try {
       const res = await S.api("/api/maintenance");
       const list = S.unwrap(res, "complaints") || [];
-      listHost.innerHTML = list.map(x => "<tr><td>" + x.id + "</td><td>" + S.escapeHtml(x.facility_name) + "</td><td>" + S.escapeHtml(x.complaint_title) + "</td><td>" + S.statusBadge(x.status) + "</td></tr>").join("") || '<tr><td colspan="4" class="empty-state">No complaints yet.</td></tr>';
+      listHost.innerHTML = list.map(x => "<tr><td>" + x.id + "</td><td class='fw-medium'>" + S.escapeHtml(x.facility_name) + "</td><td>" + S.escapeHtml(x.complaint_title) + "</td><td>" + S.statusBadge(x.status) + "</td></tr>").join("") || '<tr><td colspan="4" class="empty-state">No complaints yet.</td></tr>';
     } catch (err) { S.toast(err.message, "danger"); }
   }
   if (form) {

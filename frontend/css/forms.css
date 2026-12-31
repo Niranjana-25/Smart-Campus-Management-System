@@ -1,6 +1,24 @@
-.form-label { font-weight:600;color:#344054; }
-.form-control,.form-select { border-radius:.55rem;padding:.65rem .75rem; }
-.form-control:focus,.form-select:focus { border-color:#1261a0;box-shadow:0 0 0 .2rem rgba(18,97,160,.15); }
-.form-section { background:#fff;border-radius:.85rem;padding:1.5rem;box-shadow:0 3px 14px rgba(11,31,58,.06); }
-.required::after { content:" *";color:#d92d20; }
-.validation-error { color:#d92d20;font-size:.85rem; }
+.form-label { font-weight: 600; color: var(--text); font-size: 0.9rem; }
+
+.form-control, .form-select {
+  border-radius: 0.65rem;
+  padding: 0.65rem 0.85rem;
+  border-color: var(--border);
+  transition: border-color var(--transition), box-shadow var(--transition), background var(--transition);
+}
+
+.form-control:focus, .form-select:focus {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 0.22rem rgba(18, 97, 160, 0.16);
+}
+
+.form-section {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1.6rem;
+  box-shadow: var(--shadow-sm);
+}
+
+.required::after { content: " *"; color: #d92d20; }
+.validation-error { color: #d92d20; font-size: 0.82rem; margin-top: 0.25rem; }

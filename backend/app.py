@@ -49,6 +49,34 @@ def create_app(config_class=Config):
     def health():
         return jsonify(success=True, message="Smart Campus backend is running"), 200
 
+    @app.get("/api/public/overview")
+    def public_overview():
+        from database.db_connection import get_db
+
+        db = get_db()
+        cursor = db.cursor(dictionary=True)
+        cursor.execute(
+            """SELECT
+                 (SELECT COUNT(*) FROM resources) AS total_facilities,
+                 (SELECT COUNT(*) FROM resources WHERE availability_status='Available') AS available_facilities,
+                 (SELECT COUNT(*) FROM bookings WHERE status='Approved') AS approved_bookings,
+                 (SELECT COUNT(*) FROM maintenance WHERE status='Resolved') AS resolved_issues"""
+        )
+        stats = cursor.fetchone()
+        cursor.execute(
+            """SELECT id, facility_name, facility_type, location, capacity, availability_status
+               FROM resources
+               ORDER BY (availability_status='Available') DESC, id ASC
+               LIMIT 6"""
+        )
+        facilities = cursor.fetchall()
+        cursor.close()
+        return jsonify(
+            success=True,
+            message="Public campus overview retrieved",
+            data={"statistics": stats, "facilities": facilities},
+        ), 200
+
     @app.errorhandler(404)
     def not_found(_error):
         return jsonify(success=False, message="Resource not found"), 404
